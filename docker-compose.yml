@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   ddds-cloud:
     build: .
@@ -14,4 +12,5 @@ services:
     volumes:
       - ./uploads:/app/uploads
       - ./cache:/app/cache
+      - ./data:/app/data
 
