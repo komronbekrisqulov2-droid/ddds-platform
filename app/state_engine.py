@@ -82,7 +82,7 @@ class RoomStateManager:
                 slide_count=len(starter_slides),
                 slides=starter_slides,
                 is_active=True,
-                is_permanent=False
+                is_permanent=True
             )
             wb_slides = get_whiteboard_permanent_slides(r_id)
             whiteboard_deck = PresentationDeck(
@@ -137,7 +137,7 @@ class RoomStateManager:
             slide_count=len(starter_slides),
             slides=starter_slides,
             is_active=True,
-            is_permanent=False
+            is_permanent=True
         )
         wb_slides = get_whiteboard_permanent_slides(room_id)
         whiteboard_deck = PresentationDeck(
@@ -619,10 +619,11 @@ class RoomStateManager:
             if not getattr(d, 'is_permanent', False):
                 purge_deck_disk_files(room_id, d)
 
-        # Keep permanent decks (e.g. permanent whiteboard)
+        # Keep permanent decks (QR connection guide + permanent whiteboard)
         room.saved_decks = [d for d in room.saved_decks if getattr(d, 'is_permanent', False)]
         if room.saved_decks:
-            await self.activate_deck(room_id, room.saved_decks[0].id)
+            default_id = next((d.id for d in room.saved_decks if d.id == "deck_smart_starter"), room.saved_decks[0].id)
+            await self.activate_deck(room_id, default_id)
         else:
             room.slides = []
             room.active_deck_name = "Taqdimotlar mavjud emas"
