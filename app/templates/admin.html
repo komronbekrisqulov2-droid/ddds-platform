@@ -577,10 +577,23 @@ const client = new DDDSClient(ROOM_ID, 'admin', savedAdminToken);
 const broadcaster = new WebRTCBroadcaster(client);
 
 // PIN Auth Check for Admin
+function requireAdminReauth() {
+    sessionStorage.removeItem(`ddds_admin_authed_${ROOM_ID}`);
+    sessionStorage.removeItem(`ddds_admin_auth_${ROOM_ID}`);
+    savedAdminToken = '';
+    client.authToken = '';
+    const modal = document.getElementById('admin-pin-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+        const input = document.getElementById('admin-pin-input');
+        if (input) input.focus();
+    }
+}
+
 function checkAdminAuth() {
     const isAuthed = sessionStorage.getItem(`ddds_admin_authed_${ROOM_ID}`) === 'true';
     const modal = document.getElementById('admin-pin-modal');
-    if (!isAuthed && modal) {
+    if ((!isAuthed || !savedAdminToken) && modal) {
         modal.style.display = 'flex';
         const input = document.getElementById('admin-pin-input');
         if (input) input.focus();
@@ -983,6 +996,7 @@ function uploadPresentationFile(event) {
             } catch (e) {}
             showToast(msg, "error");
             if (progContainer) progContainer.style.display = 'none';
+            if (xhr.status === 401) requireAdminReauth();
         }
     };
 

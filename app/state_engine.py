@@ -3,6 +3,9 @@ import time
 import uuid
 import shutil
 import json
+import hmac
+import hashlib
+import secrets
 from typing import Dict, Any, List, Optional
 from fastapi import WebSocket
 
@@ -16,6 +19,18 @@ from app.media_processor import (
 )
 
 ROOMS_STORE_FILE = DATA_DIR / "rooms_store.json"
+AUTH_SECRET_FILE = DATA_DIR / ".auth_secret"
+
+
+def _get_auth_secret() -> bytes:
+    """Loads or generates a persistent HMAC secret so PIN tokens survive restarts."""
+    if AUTH_SECRET_FILE.exists():
+        secret = AUTH_SECRET_FILE.read_text(encoding="utf-8").strip()
+        if secret:
+            return secret.encode("utf-8")
+    secret = secrets.token_hex(32)
+    AUTH_SECRET_FILE.write_text(secret, encoding="utf-8")
+    return secret.encode("utf-8")
 
 
 class RoomStateManager:
@@ -157,17 +172,30 @@ class RoomStateManager:
         return room
 
     def create_auth_token(self, room_id: str) -> str:
-        token = f"tok_{uuid.uuid4().hex}"
-        self._auth_tokens[token] = (room_id, time.time())
+        ts = int(time.time())
+        sig = hmac.new(_get_auth_secret(), f"{room_id}:{ts}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+        token = f"tok_{ts}_{sig}"
+        self._auth_tokens[token] = (room_id, float(ts))
         return token
 
     def verify_auth_token(self, room_id: str, token: str) -> bool:
-        if not token or token not in self._auth_tokens:
+        if not token:
             return False
-        tok_room, created_at = self._auth_tokens[token]
-        # Valid for 24 hours
-        if tok_room == room_id and (time.time() - created_at < 86400):
-            return True
+        # Stateless HMAC check (survives container restarts)
+        parts = token.split("_")
+        if len(parts) == 3 and parts[0] == "tok":
+            try:
+                ts = int(parts[1])
+                expected_sig = hmac.new(_get_auth_secret(), f"{room_id}:{ts}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+                if hmac.compare_digest(parts[2], expected_sig) and (time.time() - ts < 86400):
+                    return True
+            except Exception:
+                pass
+        # Fallback in-memory check
+        if token in self._auth_tokens:
+            tok_room, created_at = self._auth_tokens[token]
+            if tok_room == room_id and (time.time() - created_at < 86400):
+                return True
         return False
 
     async def register_connection(self, room_id: str, client_id: str, role: ClientRole, 
