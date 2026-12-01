@@ -324,7 +324,7 @@ def convert_to_pdf_with_libreoffice(input_path: Path, out_dir: Path) -> Optional
         env["HOME"] = "/tmp" if os.name != "nt" else env.get("USERPROFILE", "")
         env["SAL_USE_VCLPLUGIN"] = "gen"
 
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=50, env=env)
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=env)
         if proc.returncode != 0:
             print(f"[MediaProcessor] LibreOffice code {proc.returncode}: {proc.stderr.decode('utf-8', errors='ignore')}")
 
