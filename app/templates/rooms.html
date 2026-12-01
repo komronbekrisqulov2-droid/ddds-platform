@@ -33,7 +33,7 @@
 }
 .rooms-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 24px;
     margin-top: 24px;
 }
@@ -122,38 +122,114 @@
     margin-bottom: 12px;
 }
 
+.support-section-card {
+    margin-top: 48px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border: 1.5px solid #334155;
+    border-radius: 20px;
+    padding: 32px 28px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+.support-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 32px;
+    align-items: start;
+}
+.feedback-form-box {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 24px;
+}
+.feedback-row-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.search-bar-row {
+    margin: 14px 0 20px 0;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
 /* Responsive design for Lobby */
 @media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden;
+        max-width: 100%;
+    }
     .lobby-header {
-        padding: 24px 16px;
+        padding: 22px 14px;
     }
     .lobby-title {
-        font-size: 1.6rem;
+        font-size: 1.55rem;
     }
     .lobby-subtitle {
-        font-size: 0.95rem;
+        font-size: 0.92rem;
     }
     .rooms-container {
-        padding: 0 14px;
-        margin: 18px auto;
+        padding: 0 12px;
+        margin: 16px auto;
     }
     .top-bar-actions {
         flex-direction: column;
         align-items: stretch;
-        gap: 12px;
+        gap: 10px;
+    }
+    .top-bar-actions h2 {
+        font-size: 1.2rem;
     }
     .top-bar-actions button {
         width: 100%;
     }
+    .search-bar-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+    #rooms-count-badge {
+        text-align: center;
+    }
     .rooms-grid {
         grid-template-columns: 1fr;
-        gap: 16px;
+        gap: 14px;
+    }
+    .room-card {
+        padding: 16px;
+        gap: 14px;
+    }
+    .room-card-header {
+        flex-wrap: wrap;
+        gap: 8px;
     }
     .room-links-grid {
         grid-template-columns: 1fr;
     }
     .room-stand-btn {
         grid-column: span 1;
+    }
+    .support-section-card {
+        margin-top: 28px;
+        padding: 18px 14px;
+        border-radius: 16px;
+    }
+    .support-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+    .feedback-form-box {
+        padding: 16px;
+    }
+    .feedback-row-2col {
+        grid-template-columns: 1fr;
+    }
+    .modal-box {
+        width: calc(100vw - 24px) !important;
+        max-width: 440px !important;
+        padding: 18px !important;
     }
 }
 </style>
@@ -174,11 +250,11 @@
     </div>
 
     <!-- Live Instant Search Bar -->
-    <div style="margin: 14px 0 20px 0; display: flex; gap: 12px; align-items: center;">
-        <div style="flex: 1; position: relative;">
+    <div class="search-bar-row">
+        <div style="flex: 1; min-width: 0; position: relative;">
             <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 1rem;">🔍</span>
-            <input type="text" id="room-search-input" placeholder="Auditoriya nomi yoki ID raqami bo'yicha qidirish (masalan: 204, fizika, 101)..." 
-                   style="width: 100%; padding: 12px 14px 12px 42px; background: #0c1427; border: 1px solid var(--border-color); border-radius: 10px; color: white; font-size: 0.92rem; outline: none; transition: border-color 0.2s;"
+            <input type="text" id="room-search-input" placeholder="Auditoriya nomi yoki ID bo'yicha qidirish (302, fizika, 101)..." 
+                   style="width: 100%; box-sizing: border-box; padding: 12px 14px 12px 42px; background: #0c1427; border: 1px solid var(--border-color); border-radius: 10px; color: white; font-size: 0.92rem; outline: none; transition: border-color 0.2s;"
                    onfocus="this.style.borderColor='var(--accent-cyan)'" onblur="this.style.borderColor='var(--border-color)'" oninput="filterRoomsList(this.value)">
         </div>
         <span class="badge badge-primary" id="rooms-count-badge" style="padding: 10px 14px; font-size: 0.82rem; flex-shrink: 0;">{{ rooms|length }} ta xona</span>
@@ -231,8 +307,8 @@
     </div>
 
     <!-- Developer Info, Technical Support & Feedback Section -->
-    <div style="margin-top: 48px; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border: 1.5px solid #334155; border-radius: 20px; padding: 32px 28px; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 32px; align-items: start;">
+    <div class="support-section-card">
+        <div class="support-grid">
             <!-- Left: Support & Developer Info -->
             <div>
                 <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 14px; border-radius: 9999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 12px;">
@@ -256,14 +332,14 @@
                         <span style="font-size: 1.3rem;">✉️</span>
                         <div>
                             <div>Elektron Pochta (Gmail)</div>
-                            <div style="font-size: 0.78rem; color: #f87171;">komronbekrisqulov2@gmail.com</div>
+                            <div style="font-size: 0.78rem; color: #f87171; word-break: break-all;">komronbekrisqulov2@gmail.com</div>
                         </div>
                     </a>
                 </div>
             </div>
 
             <!-- Right: Interactive Feedback Form -->
-            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 16px; padding: 24px;">
+            <div class="feedback-form-box">
                 <h4 style="font-size: 1.15rem; font-weight: 700; color: white; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
                     <span>💡</span> <span>Taklif va Mulohazalar Bildirish</span>
                 </h4>
@@ -271,7 +347,7 @@
                     Platformani yanada mukammallashtirish bo'yicha fikr yoki taklifingiz bormi? Yozib qoldiring!
                 </p>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div class="feedback-row-2col">
                     <div>
                         <label style="font-size: 0.8rem; color: #cbd5e1; display: block; margin-bottom: 4px;">Ismingiz:</label>
                         <input type="text" id="fb-name" placeholder="Masalan: Sardor" style="width: 100%; padding: 9px 12px; background: #0c1427; border: 1px solid #334155; border-radius: 8px; color: white; font-size: 0.88rem; outline: none; box-sizing: border-box;">
