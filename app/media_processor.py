@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 from PIL import Image, ImageDraw, ImageFont
 
-from app.config import UPLOADS_DIR, CACHE_DIR
+from app.config import UPLOADS_DIR, CACHE_DIR, PUBLIC_BASE_URL
 from app.models import SlideItem
 
 # Check engines
@@ -757,122 +757,120 @@ def render_rich_fallback_slide(output_path: Path, title: str, lines: List[str], 
     img.save(output_path, "WEBP", quality=90)
 
 
+def _load_ui_font(size: int, bold: bool = False):
+    """Loads a crisp TrueType font across Linux (DejaVu/Liberation) and Windows."""
+    candidates = (
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "arialbd.ttf",
+        ]
+        if bold
+        else [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "arial.ttf",
+        ]
+    )
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
 def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
     """
-    Renders an inspiring, futuristic, modern education presentation
-    that engages students with creative visuals, tech themes, and interactive tips.
+    Renders a clean, high-contrast 1920x1080 Teacher Laptop Connection Guide slide
+    with step-by-step instructions, direct /admin/{room_id} URL, and scannable QR code.
     """
+    import qrcode
+
     _, room_cache = ensure_room_dirs(room_id)
     starter_dir = room_cache / "starter_deck"
     starter_dir.mkdir(parents=True, exist_ok=True)
 
-    # Slide 1: Welcome & Innovation
     slide1_path = starter_dir / "slide_1.webp"
-    render_creative_smart_slide(
-        output_path=slide1_path,
-        badge_tag="⚡ DDDS SMART AUDITORIYA",
-        badge_color=(14, 165, 233),
-        main_title="Simsiz Interaktiv Dars Platformasi",
-        subtitle="Kelajak Ta'lim Texnologiyasi Bugun Amalda",
-        bullet_points=[
-            "Ultra-HD Slaydlar va Jonli 60 FPS Efir (WebRTC)",
-            "Smartfon Pulti orqali Masofadan Boshqaruv va Lazer",
-            "Ko'p Monitorli Sinxronizatsiya va Sensor Bloklash",
-            "Interaktiv Oq Doska va Raqamli Qalam bilan Tahlil"
-        ],
-        slide_num=1,
-        total_slides=4,
-        quote="«Auditoriyangizni zamonaviy innovatsion markazga aylantiring»"
-    )
+    admin_url = f"{PUBLIC_BASE_URL}/admin/{room_id}"
 
-    # Slide 2: Digital Era & AI
-    slide2_path = starter_dir / "slide_2.webp"
-    render_creative_smart_slide(
-        output_path=slide2_path,
-        badge_tag="🚀 RAQAMLI KELAJAK & SUN'IY INTELLEKT",
-        badge_color=(168, 85, 247),
-        main_title="Sun'iy Intellekt va Yangi Imkoniyatlar",
-        subtitle="Raqamli Dunyoda Muvaffaqiyat Asoslari",
-        bullet_points=[
-            "Generativ modellar va zamonaviy algoritmlar rivoji",
-            "Bulutli platformalar va real vaqtli kommunikatsiyalar",
-            "Katta ma'lumotlar tahlili va yuqori unumdor tizimlar",
-            "Nazariy bilimlarni amaliy loyihalarga aylantirish san'ati"
-        ],
-        slide_num=2,
-        total_slides=4,
-        quote="«Kelajak kasblari bugungi darslarda boshlanadi»"
-    )
+    width, height = 1920, 1080
+    img = Image.new("RGB", (width, height), color=(11, 15, 25))
+    draw = ImageDraw.Draw(img)
 
-    # Slide 3: Interactive Learning
-    slide3_path = starter_dir / "slide_3.webp"
-    render_creative_smart_slide(
-        output_path=slide3_path,
-        badge_tag="🎯 INTERAKTIV MULOQOT",
-        badge_color=(16, 185, 129),
-        main_title="Qiziqarli Munozara va Jonli Tahlil",
-        subtitle="Har bir talaba faol qatnashadigan muhit",
-        bullet_points=[
-            "Monitorda real vaqt rejimida chizish va izohlash",
-            "Kichik shriftli formula va jadvallarni yaqinlashtirish (Zoom)",
-            "Noutbukdagi videolarni ovozi bilan birga to'g'ridan-to'g'ri ko'rsatish",
-            "Savol-javoblar va jamoaviy yechimlar tahlili"
-        ],
-        slide_num=3,
-        total_slides=4,
-        quote="«Eng yaxshi dars — o'quvchi o'zini qatnashchi his qilgan darsdir»"
-    )
+    # Subtle decorative grid & accent border
+    for gx in range(0, width, 80):
+        draw.line([(gx, 0), (gx, height)], fill=(18, 25, 42), width=1)
+    for gy in range(0, height, 80):
+        draw.line([(0, gy), (width, gy)], fill=(18, 25, 42), width=1)
 
-    # Slide 4: Motivation & Excellence
-    slide4_path = starter_dir / "slide_4.webp"
-    render_creative_smart_slide(
-        output_path=slide4_path,
-        badge_tag="💡 ILM VA RIVOJLANISH",
-        badge_color=(245, 158, 11),
-        main_title="O'rganishdan To'xtamang!",
-        subtitle="Doimiy Harakat — Katta Zafarlar Kaliti",
-        bullet_points=[
-            "Katta orzular qiling va ularga qadam-baqadam erishing",
-            "Xatolardan o'rganish — eng tez rivojlanish usulidir",
-            "Jamoada ishlash va yangi g'oyalarni qo'rqmasdan sinash",
-            "Bugungi intilish va mehnat ertangi yutuqlaringiz poydevoridir"
-        ],
-        slide_num=4,
-        total_slides=4,
-        quote="«O'rganishdan to'xtagan odam — kelajakdan ortda qoladi»"
-    )
+    draw.rounded_rectangle([40, 40, width - 40, height - 40], radius=32, outline=(30, 41, 59), width=3)
+
+    f_badge = _load_ui_font(26, bold=True)
+    f_title = _load_ui_font(60, bold=True)
+    f_sub = _load_ui_font(30, bold=False)
+    f_step_num = _load_ui_font(32, bold=True)
+    f_step_title = _load_ui_font(32, bold=True)
+    f_step_desc = _load_ui_font(24, bold=False)
+    f_url = _load_ui_font(32, bold=True)
+    f_qr_title = _load_ui_font(30, bold=True)
+    f_qr_sub = _load_ui_font(24, bold=False)
+
+    # Top Badge
+    badge_text = f"DDDS SMART AUDITORIYA  •  {room_name.upper()}"
+    draw.rounded_rectangle([90, 85, 980, 145], radius=30, fill=(14, 165, 233, 35), outline=(56, 189, 248), width=2)
+    draw.text((120, 99), badge_text[:54], fill=(56, 189, 248), font=f_badge)
+
+    # Main Title & Subtitle
+    draw.text((90, 175), "O'qituvchi Noutbukini Ulash", fill=(248, 250, 252), font=f_title)
+    draw.text((90, 255), "Monitorni simsiz boshqarish va taqdimot uzatish yo'riqnomasi", fill=(148, 163, 184), font=f_sub)
+
+    # Left: 3 Step Cards
+    steps = [
+        ("1", "Havolani oching", "Noutbuk brauzerida pastdagi manzilga kiring yoki QR-kodni skanerlang"),
+        ("2", "Xona PIN-kodini kiriting", "Auditoriya boshqaruv panelini ochish uchun xona PIN-kodini tering"),
+        ("3", "Darsni boshlang", "«Jonli Ekran» ni yoqing yoki PPTX / PDF / DOCX fayl yuklang"),
+    ]
+    card_y = 335
+    for num, stitle, sdesc in steps:
+        draw.rounded_rectangle([90, card_y, 1180, card_y + 135], radius=22, fill=(19, 28, 48), outline=(51, 65, 85), width=2)
+        draw.ellipse([120, card_y + 32, 190, card_y + 102], fill=(14, 165, 233))
+        draw.text((144, card_y + 47), num, fill=(255, 255, 255), font=f_step_num)
+        draw.text((220, card_y + 24), stitle, fill=(248, 250, 252), font=f_step_title)
+        draw.text((220, card_y + 74), sdesc, fill=(148, 163, 184), font=f_step_desc)
+        card_y += 160
+
+    # Bottom-left: Direct Admin URL Box
+    draw.rounded_rectangle([90, 835, 1180, 975], radius=22, fill=(12, 34, 62), outline=(56, 189, 248), width=3)
+    draw.text((125, 855), "NOUTBUK BRAUZERIGA YOZING (ADMIN PANEL):", fill=(56, 189, 248), font=f_step_desc)
+    draw.text((125, 902), admin_url, fill=(255, 255, 255), font=f_url)
+
+    # Right Side: QR Code Card for /admin/{room_id}
+    draw.rounded_rectangle([1260, 210, 1820, 975], radius=32, fill=(19, 28, 48), outline=(56, 189, 248), width=3)
+
+    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=12, border=2)
+    qr.add_data(admin_url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="#0f172a", back_color="#ffffff").convert("RGB")
+    qr_img = qr_img.resize((450, 450), Image.Resampling.NEAREST)
+
+    # White QR backing
+    draw.rounded_rectangle([1300, 260, 1780, 740], radius=24, fill=(255, 255, 255))
+    img.paste(qr_img, (1315, 275))
+
+    draw.text((1315, 780), "O'qituvchi Noutbuki", fill=(248, 250, 252), font=f_qr_title)
+    draw.text((1315, 830), "Admin Panelga Tezkor Kirish", fill=(56, 189, 248), font=f_qr_sub)
+    draw.text((1315, 880), f"Xona ID: {room_id}", fill=(148, 163, 184), font=f_qr_sub)
+
+    img.save(slide1_path, "WEBP", quality=92)
 
     return [
         SlideItem(
             id="ddds_s1",
             index=0,
-            title="1. Simsiz Interaktiv Dars Platformasi",
+            title=f"Ulanish Yo'riqnomasi — {room_name}",
             image_url=f"/cache/{room_id}/starter_deck/slide_1.webp",
-            speaker_notes="Kirish: DDDS Smart Platformasiga xush kelibsiz! Bugungi darsimiz zamonaviy interaktiv texnologiyalar bilan o'tadi.",
-            slide_type="pptx_card"
-        ),
-        SlideItem(
-            id="ddds_s2",
-            index=1,
-            title="2. Sun'iy Intellekt va Yangi Imkoniyatlar",
-            image_url=f"/cache/{room_id}/starter_deck/slide_2.webp",
-            speaker_notes="2-Mavzu: Zamonaviy dunyoda AI va raqamli texnologiyalarning amaliy qo'llanilishi haqida fikr almashamiz.",
-            slide_type="pptx_card"
-        ),
-        SlideItem(
-            id="ddds_s3",
-            index=2,
-            title="3. Qiziqarli Munozara va Jonli Tahlil",
-            image_url=f"/cache/{room_id}/starter_deck/slide_3.webp",
-            speaker_notes="3-Qism: Ekranda chizish va Zoom imkoniyati bilan formulalarni birgalikda tahlil qilamiz.",
-            slide_type="pptx_card"
-        ),
-        SlideItem(
-            id="ddds_s4",
-            index=3,
-            title="4. O'rganishdan To'xtamang!",
-            image_url=f"/cache/{room_id}/starter_deck/slide_4.webp",
-            speaker_notes="Xulosa: Har doim o'rganishda davom eting! Savollaringiz bo'lsa marhamat.",
+            speaker_notes=f"O'qituvchi noutbukini ulash manzili: {admin_url}",
             slide_type="pptx_card"
         )
     ]

@@ -62,6 +62,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 HOST = os.getenv("DDDS_HOST", "0.0.0.0")
 PORT = int(os.getenv("DDDS_PORT", "8000"))
 DEBUG = os.getenv("DDDS_DEBUG", "False").lower() in ("true", "1", "t")
+PUBLIC_BASE_URL = os.getenv("DDDS_PUBLIC_URL", "https://ddds-riskulov.duckdns.org").rstrip("/")
 
 # Multi-tenant Room Defaults (Standard university auditoriums)
 DEFAULT_ROOMS = [

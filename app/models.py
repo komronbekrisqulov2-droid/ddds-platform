@@ -121,7 +121,7 @@ class RoomState(BaseModel):
     
     # Active presentation decks / items
     slides: List[SlideItem] = Field(default_factory=list)
-    active_deck_name: str = "DDDS_Smart_Taqdimot"
+    active_deck_name: str = "Ulanish_Yoriqnomasi"
     active_deck_id: Optional[str] = "starter_deck"
     saved_decks: List[PresentationDeck] = Field(default_factory=list)
     

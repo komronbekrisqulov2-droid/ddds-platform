@@ -77,7 +77,7 @@ class RoomStateManager:
             starter_slides = get_default_starter_slides(r_id, room_def["name"])
             starter_deck = PresentationDeck(
                 id="deck_smart_starter",
-                name="DDDS_Smart_Taqdimot",
+                name="Ulanish_Yoriqnomasi",
                 format="pptx",
                 slide_count=len(starter_slides),
                 slides=starter_slides,
@@ -132,7 +132,7 @@ class RoomStateManager:
         starter_slides = get_default_starter_slides(room_id, name)
         starter_deck = PresentationDeck(
             id="deck_smart_starter",
-            name="DDDS_Smart_Taqdimot",
+            name="Ulanish_Yoriqnomasi",
             format="pptx",
             slide_count=len(starter_slides),
             slides=starter_slides,
