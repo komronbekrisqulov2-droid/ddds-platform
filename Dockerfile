@@ -6,9 +6,13 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install minimal required system tools
+# Install required system tools & LibreOffice for PPTX/DOCX -> Vector PDF conversion
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    libreoffice-impress \
+    libreoffice-writer \
+    fonts-liberation \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Install python packages

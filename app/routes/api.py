@@ -9,11 +9,14 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Response, 
 from pydantic import BaseModel
 
 from app.config import (
-    UPLOADS_DIR, DATA_DIR, PDF_EXTENSIONS, IMAGE_EXTENSIONS,
-    VIDEO_EXTENSIONS, ALLOWED_EXTENSIONS, MAX_UPLOAD_SIZE
+    UPLOADS_DIR, DATA_DIR, PDF_EXTENSIONS, PPTX_EXTENSIONS, DOCX_EXTENSIONS,
+    IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, ALLOWED_EXTENSIONS, MAX_UPLOAD_SIZE
 )
 from app.state_engine import state_manager
-from app.media_processor import process_pdf_file, process_image_file, get_default_starter_slides
+from app.media_processor import (
+    process_pdf_file, process_pptx_file, process_docx_file,
+    process_image_file, get_default_starter_slides
+)
 from app.qr_service import generate_qr_png_bytes, generate_qr_data_uri
 from app.models import SlideItem, MediaType
 
@@ -199,16 +202,6 @@ async def upload_lecture_media(
     filename = Path(raw_name).name
     ext = Path(file.filename or filename).suffix.lower()
 
-    if ext in {".pptx", ".ppt", ".docx", ".doc"}:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Taqdimotlar va hujjatlar dizayni 100% original, tiniq saqlanishi uchun "
-                "ularni PowerPoint yoki Word dasturida 'PDF qilib saqlash' (yoki Eksport -> PDF) "
-                "qilib, so'ng yuklang."
-            )
-        )
-
     content = await file.read()
     if len(content) == 0:
         raise HTTPException(status_code=400, detail="Fayl bo'sh")
@@ -229,6 +222,22 @@ async def upload_lecture_media(
             slides = await asyncio.to_thread(process_pdf_file, content, filename, room_id)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"PDF qayta ishlashda xatolik: {e}")
+
+    # 1b. PPTX / PPT Presentation Processing (LibreOffice Vector PDF + pypdfium2)
+    elif ext in PPTX_EXTENSIONS:
+        format_type = "pptx"
+        try:
+            slides = await asyncio.to_thread(process_pptx_file, content, filename, room_id)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Taqdimotni (PPTX) qayta ishlashda xatolik: {e}")
+
+    # 1c. DOCX / DOC Document Processing (LibreOffice Vector PDF + pypdfium2)
+    elif ext in DOCX_EXTENSIONS:
+        format_type = "docx"
+        try:
+            slides = await asyncio.to_thread(process_docx_file, content, filename, room_id)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Hujjatni (DOCX) qayta ishlashda xatolik: {e}")
 
     # 2. Image Processing (PNG, JPG, WEBP offloaded to thread pool)
     elif ext in IMAGE_EXTENSIONS:
@@ -262,7 +271,7 @@ async def upload_lecture_media(
     else:
         raise HTTPException(
             status_code=400,
-            detail=f"Qo'llab-quvvatlanmaydigan format: {ext}. Faqat PDF, PNG, JPG, WEBP va MP4 qo'llab-quvvatlanadi."
+            detail=f"Qo'llab-quvvatlanmaydigan format: {ext}. Faqat PPTX, PPT, PDF, DOCX, PNG, JPG, WEBP va MP4 qo'llab-quvvatlanadi."
         )
 
     if slides:

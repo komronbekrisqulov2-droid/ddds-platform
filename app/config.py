@@ -85,11 +85,13 @@ DEFAULT_ROOMS = [
     }
 ]
 
-# Supported media extensions (Ultra-fast PDF, Images and Videos)
+# Supported media extensions (PDF, PPTX, DOCX, Images and Videos)
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 PDF_EXTENSIONS = {".pdf"}
+PPTX_EXTENSIONS = {".pptx", ".ppt"}
+DOCX_EXTENSIONS = {".docx", ".doc"}
 VIDEO_EXTENSIONS = {".mp4", ".webm", ".ogg", ".mov"}
-ALLOWED_EXTENSIONS = PDF_EXTENSIONS | IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
+ALLOWED_EXTENSIONS = PDF_EXTENSIONS | PPTX_EXTENSIONS | DOCX_EXTENSIONS | IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
 
 # Maximum upload size (100 MB to prevent DoS / RAM blowouts)
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
