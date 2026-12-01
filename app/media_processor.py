@@ -306,36 +306,52 @@ def convert_to_pdf_with_libreoffice(input_path: Path, out_dir: Path) -> Optional
         elif ext in [".docx", ".doc"]:
             filter_arg = "pdf:writer_pdf_Export"
 
-        cmd = [
-            soffice,
-            "--headless",
-            "--invisible",
-            "--nocrashreport",
-            "--nodefault",
-            "--nofirststartwizard",
-            "--nologo",
-            "--norestore",
-            f"-env:UserInstallation={profile_uri}",
-            "--convert-to", filter_arg,
-            str(input_path.resolve()),
-            "--outdir", str(out_dir.resolve())
-        ]
         env = os.environ.copy()
         if os.name != "nt":
             env["HOME"] = "/tmp"
             env["SAL_USE_VCLPLUGIN"] = "svp"
 
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=env)
-        if proc.returncode != 0:
-            print(f"[MediaProcessor] LibreOffice code {proc.returncode}: {proc.stderr.decode('utf-8', errors='ignore')}")
+        def _run_lo(src_path: Path) -> Optional[Path]:
+            cmd = [
+                soffice,
+                "--headless",
+                "--invisible",
+                "--nocrashreport",
+                "--nodefault",
+                "--nofirststartwizard",
+                "--nologo",
+                "--norestore",
+                f"-env:UserInstallation={profile_uri}",
+                "--convert-to", filter_arg,
+                str(src_path.resolve()),
+                "--outdir", str(out_dir.resolve())
+            ]
+            proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=env)
+            if proc.returncode != 0:
+                print(f"[MediaProcessor] LibreOffice code {proc.returncode}: {proc.stderr.decode('utf-8', errors='ignore')}")
+            expected = out_dir / f"{src_path.stem}.pdf"
+            if expected.exists() and expected.stat().st_size > 0:
+                return expected
+            for p in out_dir.glob("*.pdf"):
+                if p.stat().st_size > 0:
+                    return p
+            return None
 
-        # Check for expected pdf
-        expected = out_dir / f"{input_path.stem}.pdf"
-        if expected.exists() and expected.stat().st_size > 0:
-            return expected
-        for p in out_dir.glob("*.pdf"):
-            if p.stat().st_size > 0:
-                return p
+        pdf_out = _run_lo(input_path)
+        if pdf_out:
+            return pdf_out
+
+        # Retry after normalizing non-standard OOXML ZIP/XML via python-pptx / python-docx
+        normalized_path = out_dir / f"normalized{ext}"
+        try:
+            if ext == ".pptx" and HAS_PPTX:
+                Presentation(str(input_path)).save(str(normalized_path))
+                return _run_lo(normalized_path)
+            elif ext == ".docx" and HAS_DOCX:
+                docx.Document(str(input_path)).save(str(normalized_path))
+                return _run_lo(normalized_path)
+        except Exception as norm_err:
+            print(f"[MediaProcessor] OOXML normalization retry failed: {norm_err}")
     except Exception as e:
         print(f"[MediaProcessor] LibreOffice conversion exception: {e}")
     finally:
