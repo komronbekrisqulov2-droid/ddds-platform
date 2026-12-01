@@ -780,10 +780,10 @@ def _load_ui_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
+def get_default_starter_slides(room_id: str, room_name: str, room_pin: str = "") -> List[SlideItem]:
     """
     Renders a clean, high-contrast 1920x1080 Teacher Laptop Connection Guide slide
-    with step-by-step instructions, direct /admin/{room_id} URL, and scannable QR code.
+    with step-by-step instructions, direct /admin/{room_id} URL, Room PIN, and scannable QR code.
     """
     import qrcode
 
@@ -793,6 +793,7 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
 
     slide1_path = starter_dir / "slide_1.webp"
     admin_url = f"{PUBLIC_BASE_URL}/admin/{room_id}"
+    pin_display = room_pin or "1234"
 
     width, height = 1920, 1080
     img = Image.new("RGB", (width, height), color=(11, 15, 25))
@@ -815,10 +816,11 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
     f_url = _load_ui_font(32, bold=True)
     f_qr_title = _load_ui_font(30, bold=True)
     f_qr_sub = _load_ui_font(24, bold=False)
+    f_pin = _load_ui_font(30, bold=True)
 
-    # Top Badge
+    # Top Badge (dark teal fill for crisp contrast)
     badge_text = f"DDDS SMART AUDITORIYA  •  {room_name.upper()}"
-    draw.rounded_rectangle([90, 85, 980, 145], radius=30, fill=(14, 165, 233, 35), outline=(56, 189, 248), width=2)
+    draw.rounded_rectangle([90, 85, 1020, 145], radius=30, fill=(16, 42, 76), outline=(56, 189, 248), width=2)
     draw.text((120, 99), badge_text[:54], fill=(56, 189, 248), font=f_badge)
 
     # Main Title & Subtitle
@@ -827,8 +829,8 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
 
     # Left: 3 Step Cards
     steps = [
-        ("1", "Havolani oching", "Noutbuk brauzerida pastdagi manzilga kiring yoki QR-kodni skanerlang"),
-        ("2", "Xona PIN-kodini kiriting", "Auditoriya boshqaruv panelini ochish uchun xona PIN-kodini tering"),
+        ("1", "Havolani oching", "Noutbuk yoki telefon brauzerida manzilga kiring / QR-kodni skanerlang"),
+        ("2", f"PIN-kodni kiriting:  {pin_display}", "Boshqaruv panelini ochish uchun ekrandagi shu PIN-kodni tering"),
         ("3", "Darsni boshlang", "«Jonli Ekran» ni yoqing yoki PPTX / PDF / DOCX fayl yuklang"),
     ]
     card_y = 335
@@ -842,7 +844,7 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
 
     # Bottom-left: Direct Admin URL Box
     draw.rounded_rectangle([90, 835, 1180, 975], radius=22, fill=(12, 34, 62), outline=(56, 189, 248), width=3)
-    draw.text((125, 855), "NOUTBUK BRAUZERIGA YOZING (ADMIN PANEL):", fill=(56, 189, 248), font=f_step_desc)
+    draw.text((125, 855), "BRAUZERGA YOZING (ADMIN PANEL):", fill=(56, 189, 248), font=f_step_desc)
     draw.text((125, 902), admin_url, fill=(255, 255, 255), font=f_url)
 
     # Right Side: QR Code Card for /admin/{room_id}
@@ -858,9 +860,10 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
     draw.rounded_rectangle([1300, 260, 1780, 740], radius=24, fill=(255, 255, 255))
     img.paste(qr_img, (1315, 275))
 
-    draw.text((1315, 780), "O'qituvchi Noutbuki", fill=(248, 250, 252), font=f_qr_title)
-    draw.text((1315, 830), "Admin Panelga Tezkor Kirish", fill=(56, 189, 248), font=f_qr_sub)
-    draw.text((1315, 880), f"Xona ID: {room_id}", fill=(148, 163, 184), font=f_qr_sub)
+    draw.text((1315, 775), "O'qituvchi Paneli (QR)", fill=(248, 250, 252), font=f_qr_title)
+    draw.text((1315, 822), f"Xona ID: {room_id}", fill=(148, 163, 184), font=f_qr_sub)
+    draw.rounded_rectangle([1315, 872, 1765, 940], radius=14, fill=(16, 42, 76), outline=(56, 189, 248), width=2)
+    draw.text((1345, 888), f"PIN-KOD:  {pin_display}", fill=(56, 189, 248), font=f_pin)
 
     img.save(slide1_path, "WEBP", quality=92)
 
@@ -870,7 +873,7 @@ def get_default_starter_slides(room_id: str, room_name: str) -> List[SlideItem]:
             index=0,
             title=f"Ulanish Yo'riqnomasi — {room_name}",
             image_url=f"/cache/{room_id}/starter_deck/slide_1.webp",
-            speaker_notes=f"O'qituvchi noutbukini ulash manzili: {admin_url}",
+            speaker_notes=f"O'qituvchi ulash manzili: {admin_url} | PIN: {pin_display}",
             slide_type="pptx_card"
         )
     ]

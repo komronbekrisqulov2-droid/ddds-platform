@@ -74,7 +74,7 @@ class RoomStateManager:
 
         for room_def in room_defs:
             r_id = room_def["id"]
-            starter_slides = get_default_starter_slides(r_id, room_def["name"])
+            starter_slides = get_default_starter_slides(r_id, room_def["name"], room_def["pin"])
             starter_deck = PresentationDeck(
                 id="deck_smart_starter",
                 name="Ulanish_Yoriqnomasi",
@@ -129,7 +129,7 @@ class RoomStateManager:
             self._save_rooms_to_disk()
             return room
 
-        starter_slides = get_default_starter_slides(room_id, name)
+        starter_slides = get_default_starter_slides(room_id, name, pin)
         starter_deck = PresentationDeck(
             id="deck_smart_starter",
             name="Ulanish_Yoriqnomasi",

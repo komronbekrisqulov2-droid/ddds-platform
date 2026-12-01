@@ -687,6 +687,69 @@ body {
 
 /* Screens under 768px (Mobile & Portrait Tablets) */
 @media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden;
+        max-width: 100%;
+    }
+    .master-header {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    .brand-text {
+        font-size: 1.15rem;
+    }
+    .top-status-group {
+        flex-wrap: wrap;
+        border-radius: 12px;
+        padding: 8px 10px;
+        gap: 6px;
+        font-size: 0.76rem;
+        justify-content: flex-start;
+    }
+    .ip-pill {
+        font-size: 0.76rem;
+        word-break: break-all;
+        flex-wrap: wrap;
+    }
+    .sub-wifi-banner {
+        padding: 10px 12px;
+    }
+    .wifi-left-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        width: 100%;
+    }
+    .tv-url-box {
+        width: 100%;
+        word-break: break-all;
+        font-size: 0.78rem;
+        padding: 6px 10px;
+    }
+    .sub-wifi-banner > div:last-child {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .tabs-navigation-strip {
+        padding: 8px 12px 0 12px;
+        gap: 6px;
+    }
+    .jonli-ekran-container {
+        padding: 12px;
+        gap: 14px;
+    }
+    .action-banner-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px;
+    }
+    .big-action-btn {
+        width: 100%;
+        justify-content: center;
+        font-size: 0.92rem;
+        padding: 12px 14px;
+    }
     .tab-content-panel {
         padding: 14px 12px;
     }

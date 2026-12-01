@@ -333,7 +333,7 @@ async def reset_to_starter(room_id: str):
     if not room:
         raise HTTPException(status_code=404, detail="Xona topilmadi")
     
-    starter_slides = get_default_starter_slides(room_id, room.room_name)
+    starter_slides = get_default_starter_slides(room_id, room.room_name, room.pin)
     await state_manager.set_deck_slides(room_id, "Standart Taqdimot", starter_slides)
     return {"status": "ok", "slides_count": len(starter_slides)}
 
