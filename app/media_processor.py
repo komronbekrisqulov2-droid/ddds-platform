@@ -321,8 +321,9 @@ def convert_to_pdf_with_libreoffice(input_path: Path, out_dir: Path) -> Optional
             "--outdir", str(out_dir.resolve())
         ]
         env = os.environ.copy()
-        env["HOME"] = "/tmp" if os.name != "nt" else env.get("USERPROFILE", "")
-        env["SAL_USE_VCLPLUGIN"] = "gen"
+        if os.name != "nt":
+            env["HOME"] = "/tmp"
+            env["SAL_USE_VCLPLUGIN"] = "svp"
 
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=env)
         if proc.returncode != 0:
