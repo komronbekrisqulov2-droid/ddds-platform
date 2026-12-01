@@ -91,7 +91,7 @@ async def admin_dashboard_page(request: Request, room_id: str):
     wifi_url = display_url
     hotspot_url = f"http://192.168.137.1:{port}/tv"
 
-    admin_token = state_manager.create_auth_token(room_id)
+    admin_token = "" if is_cloud else state_manager.create_auth_token(room_id)
 
     return templates.TemplateResponse(
         request=request,
@@ -116,7 +116,7 @@ async def admin_dashboard_page(request: Request, room_id: str):
 @views_router.get("/tv", response_class=HTMLResponse)
 async def tv_selector_default(request: Request):
     # Default to 204 or first room
-    first_room_id = list(state_manager.rooms.keys())[0] if state_manager.rooms else "204"
+    first_room_id = list(state_manager.rooms.keys())[0] if state_manager.rooms else "302"
     return await tv_selector_page(request, first_room_id)
 
 

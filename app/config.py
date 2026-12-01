@@ -66,10 +66,10 @@ DEBUG = os.getenv("DDDS_DEBUG", "False").lower() in ("true", "1", "t")
 # Multi-tenant Room Defaults (Standard university auditoriums)
 DEFAULT_ROOMS = [
     {
-        "id": "204",
+        "id": "302",
         "name": "302-Auditoriya (Bosh Bino)",
-        "pin": "2040",
-        "description": "Sun'iy Intelekt Ma'ruzalar zali"
+        "pin": "3020",
+        "description": "AI Ma'ruzalar zali"
     },
     {
         "id": "101",

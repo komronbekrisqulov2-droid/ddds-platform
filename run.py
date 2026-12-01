@@ -21,6 +21,8 @@ def main():
         host=args.host,
         port=args.port,
         reload=args.reload,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
         log_level="info"
     )
 
