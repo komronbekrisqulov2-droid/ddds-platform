@@ -131,6 +131,12 @@ class WebRTCBroadcaster {
 
     async startScreenShare() {
         try {
+            if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+                return {
+                    success: false,
+                    error: "Jonli ekran ulashish faqat noutbuk yoki kompyuter brauzerida ishlaydi. Telefondan slayd yuklash va boshqarishdan foydalaning."
+                };
+            }
             // First try with system audio; fall back gracefully to video-only if audio is rejected
             try {
                 this.stream = await navigator.mediaDevices.getDisplayMedia({
