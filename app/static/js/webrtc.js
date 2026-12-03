@@ -138,25 +138,21 @@ class WebRTCBroadcaster {
                 };
             }
             // First try with system audio; fall back gracefully to video-only if audio is rejected
+            const videoConstraints = {
+                cursor: "always",
+                width: { ideal: 1920, max: 1920 },
+                height: { ideal: 1080, max: 1080 },
+                frameRate: { ideal: 30, max: 30 }
+            };
             try {
                 this.stream = await navigator.mediaDevices.getDisplayMedia({
-                    video: {
-                        cursor: "always",
-                        width: { ideal: 1920, max: 3840 },
-                        height: { ideal: 1080, max: 2160 },
-                        frameRate: { ideal: 60, max: 60 }
-                    },
+                    video: videoConstraints,
                     audio: true
                 });
             } catch (audioErr) {
                 console.warn('[WebRTC Broadcaster] Retrying getDisplayMedia without audio:', audioErr);
                 this.stream = await navigator.mediaDevices.getDisplayMedia({
-                    video: {
-                        cursor: "always",
-                        width: { ideal: 1920, max: 3840 },
-                        height: { ideal: 1080, max: 2160 },
-                        frameRate: { ideal: 60, max: 60 }
-                    },
+                    video: videoConstraints,
                     audio: false
                 });
             }
@@ -226,8 +222,8 @@ class WebRTCBroadcaster {
             try {
                 const vw = this.fallbackVideo.videoWidth;
                 const vh = this.fallbackVideo.videoHeight;
-                // Target: 960px width for fast, crisp, low-bandwidth WebSocket frame transmission
-                const maxW = 960;
+                // Target: 1280px width with WebP for sharper text & lower bandwidth in fallback mode
+                const maxW = 1280;
                 const scale = Math.min(1.0, maxW / vw);
                 const targetW = Math.round(vw * scale);
                 const targetH = Math.round(vh * scale);
@@ -238,7 +234,7 @@ class WebRTCBroadcaster {
                 }
 
                 this.fallbackCtx.drawImage(this.fallbackVideo, 0, 0, targetW, targetH);
-                const dataUrl = this.fallbackCanvas.toDataURL('image/jpeg', 0.55);
+                const dataUrl = this.fallbackCanvas.toDataURL('image/webp', 0.72);
                 this.client.sendCanvasFallbackFrame(dataUrl);
             } catch (e) {
                 console.warn('[WebRTC Broadcaster] Fallback frame encode error:', e);
@@ -335,9 +331,11 @@ class WebRTCBroadcaster {
                         if (!params.encodings || params.encodings.length === 0) {
                             params.encodings = [{}];
                         }
-                        // 4 Mbps is ideal for 1080p 60fps clarity without network congestion
-                        params.encodings[0].maxBitrate = 4000000;
-                        params.encodings[0].maxFramerate = 60;
+                        // 3 Mbps @ 30fps is ideal for crisp 1080p text & slides with minimal latency
+                        params.encodings[0].maxBitrate = 3000000;
+                        params.encodings[0].maxFramerate = 30;
+                        params.encodings[0].priority = 'high';
+                        params.encodings[0].networkPriority = 'high';
                         vSender.setParameters(params).catch(() => {});
                     }
                 }
