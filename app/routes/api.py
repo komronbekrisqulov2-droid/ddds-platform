@@ -1,8 +1,10 @@
 import io
+import re
 import time
 import uuid
 import json
 import asyncio
+from collections import defaultdict
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Response, Request
@@ -12,7 +14,7 @@ from app.config import (
     UPLOADS_DIR, DATA_DIR, PDF_EXTENSIONS, PPTX_EXTENSIONS, DOCX_EXTENSIONS,
     IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, ALLOWED_EXTENSIONS, MAX_UPLOAD_SIZE
 )
-from app.state_engine import state_manager
+from app.state_engine import state_manager, log_audit_event
 from app.media_processor import (
     process_pdf_file, process_pptx_file, process_docx_file,
     process_image_file, get_default_starter_slides
@@ -21,6 +23,16 @@ from app.qr_service import generate_qr_png_bytes, generate_qr_data_uri
 from app.models import SlideItem, MediaType
 
 api_router = APIRouter(prefix="/api")
+
+MAX_ROOMS_LIMIT = 50
+_pin_fail_tracker: dict = defaultdict(list)
+
+
+def _get_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
 
 
 def verify_request_auth(room_id: str, request: Request, token: Optional[str] = None) -> bool:
@@ -83,9 +95,17 @@ def list_rooms():
 @api_router.post("/rooms")
 def create_room(req: CreateRoomRequest):
     r_id = req.room_id.strip().lower()
-    if not r_id:
-        raise HTTPException(status_code=400, detail="Xona identifikatori bo'sh bo'lishi mumkin emas")
-    
+    if not r_id or not re.match(r"^[a-z0-9_-]{1,32}$", r_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Xona ID faqat lotin harflari, raqamlar, '-' va '_' dan iborat (1-32 belgi) bo'lishi kerak"
+        )
+    if r_id not in state_manager.rooms and len(state_manager.rooms) >= MAX_ROOMS_LIMIT:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Maksimal {MAX_ROOMS_LIMIT} ta auditoriya ochish mumkin"
+        )
+
     room = state_manager.create_or_update_room(
         room_id=r_id,
         name=req.room_name.strip() or f"Auditoriya {r_id}",
@@ -166,15 +186,35 @@ async def delete_room_endpoint(room_id: str, request: Request, token: Optional[s
 
 
 @api_router.post("/room/{room_id}/verify_pin")
-def verify_room_pin(room_id: str, req: VerifyPinRequest):
+def verify_room_pin(room_id: str, req: VerifyPinRequest, request: Request):
     room = state_manager.get_room(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Xona topilmadi")
-    
+
+    client_ip = _get_client_ip(request)
+    rate_key = f"{client_ip}:{room_id}"
+    now = time.time()
+    recent_fails = [t for t in _pin_fail_tracker[rate_key] if now - t < 300]
+    _pin_fail_tracker[rate_key] = recent_fails
+    if len(recent_fails) >= 10:
+        raise HTTPException(
+            status_code=429,
+            detail="Juda ko'p noto'g'ri urinish! 5 daqiqadan keyin qayta urinib ko'ring."
+        )
+
     if req.pin == room.pin:
+        _pin_fail_tracker.pop(rate_key, None)
         token = state_manager.create_auth_token(room_id)
+        log_audit_event(
+            room_id=room_id,
+            action="PIN_LOGIN",
+            ip=client_ip,
+            user_agent=request.headers.get("user-agent", ""),
+            details="Admin/Remote PIN verified"
+        )
         return {"status": "ok", "valid": True, "token": token, "room_name": room.room_name}
     else:
+        _pin_fail_tracker[rate_key].append(now)
         return {"status": "error", "valid": False, "detail": "PIN-kod noto'g'ri"}
 
 
@@ -199,7 +239,7 @@ async def upload_lecture_media(
     require_request_auth(room_id, request, token)
 
     raw_name = custom_name.strip() if custom_name and custom_name.strip() else (file.filename or "uploaded_file")
-    filename = Path(raw_name).name
+    filename = re.sub(r'[\\/:*?"<>|]+', '_', Path(raw_name).name).strip() or "uploaded_file"
     ext = Path(file.filename or filename).suffix.lower()
 
     content = await file.read()
@@ -251,13 +291,21 @@ async def upload_lecture_media(
     elif ext in VIDEO_EXTENSIONS:
         upload_dir = UPLOADS_DIR / room_id
         upload_dir.mkdir(parents=True, exist_ok=True)
-        video_path = upload_dir / filename
+        unique_video_name = f"{uuid.uuid4().hex[:8]}_{filename}"
+        video_path = upload_dir / unique_video_name
         video_path.write_bytes(content)
 
-        video_url = f"/uploads/{room_id}/{filename}"
+        video_url = f"/uploads/{room_id}/{unique_video_name}"
         room.video_state.src = video_url
         room.video_state.is_playing = False
         room.video_state.current_time = 0.0
+        log_audit_event(
+            room_id=room_id,
+            action="VIDEO_UPLOAD",
+            ip=_get_client_ip(request),
+            user_agent=request.headers.get("user-agent", ""),
+            details=unique_video_name
+        )
         if auto_activate:
             room.active_media_type = MediaType.VIDEO
             await state_manager.broadcast_state(room_id, reason="VIDEO_UPLOADED")
@@ -277,6 +325,13 @@ async def upload_lecture_media(
     if slides:
         await state_manager.set_deck_slides(
             room_id, filename, slides, format_type=format_type, auto_activate=auto_activate
+        )
+        log_audit_event(
+            room_id=room_id,
+            action="FILE_UPLOAD",
+            ip=_get_client_ip(request),
+            user_agent=request.headers.get("user-agent", ""),
+            details=f"{filename} ({len(slides)} slides)"
         )
         return {
             "status": "ok",
@@ -314,12 +369,20 @@ async def clear_decks_endpoint(room_id: str, request: Request, token: Optional[s
     if not room:
         raise HTTPException(status_code=404, detail="Xona topilmadi")
     await state_manager.clear_deck_portfolio(room_id)
+    log_audit_event(
+        room_id=room_id,
+        action="CLEAR_DECKS",
+        ip=_get_client_ip(request),
+        user_agent=request.headers.get("user-agent", ""),
+        details="Cleared non-permanent decks & uploads"
+    )
     return {"status": "ok"}
 
 
 
 @api_router.post("/room/{room_id}/add_text_slide")
-async def add_text_slide_endpoint(room_id: str, req: AddTextSlideRequest):
+async def add_text_slide_endpoint(room_id: str, req: AddTextSlideRequest, request: Request, token: Optional[str] = None):
+    require_request_auth(room_id, request, token)
     room = state_manager.get_room(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Xona topilmadi")
@@ -328,13 +391,14 @@ async def add_text_slide_endpoint(room_id: str, req: AddTextSlideRequest):
 
 
 @api_router.post("/room/{room_id}/reset_starter")
-async def reset_to_starter(room_id: str):
+async def reset_to_starter(room_id: str, request: Request, token: Optional[str] = None):
+    require_request_auth(room_id, request, token)
     room = state_manager.get_room(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Xona topilmadi")
     
     starter_slides = get_default_starter_slides(room_id, room.room_name, room.pin)
-    await state_manager.set_deck_slides(room_id, "Standart Taqdimot", starter_slides)
+    await state_manager.set_deck_slides(room_id, "Ulanish_Yoriqnomasi", starter_slides)
     return {"status": "ok", "slides_count": len(starter_slides)}
 
 

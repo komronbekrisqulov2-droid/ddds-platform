@@ -20,6 +20,31 @@ from app.media_processor import (
 
 ROOMS_STORE_FILE = DATA_DIR / "rooms_store.json"
 AUTH_SECRET_FILE = DATA_DIR / ".auth_secret"
+AUDIT_LOG_FILE = DATA_DIR / "audit_log.json"
+
+
+def log_audit_event(room_id: str, action: str, ip: str = "", user_agent: str = "", details: str = ""):
+    """Records teacher/admin device, IP, timestamp, and action to data/audit_log.json."""
+    try:
+        entries = []
+        if AUDIT_LOG_FILE.exists():
+            try:
+                entries = json.loads(AUDIT_LOG_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                entries = []
+        entries.append({
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "epoch": int(time.time()),
+            "room_id": room_id,
+            "action": action,
+            "ip": ip,
+            "user_agent": user_agent[:200],
+            "details": details[:200]
+        })
+        entries = entries[-1000:]
+        AUDIT_LOG_FILE.write_text(json.dumps(entries, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception as e:
+        print(f"[AuditLog] Error writing audit log: {e}")
 
 
 def _get_auth_secret() -> bytes:
@@ -255,6 +280,12 @@ class RoomStateManager:
                 })
         return summary
 
+    def get_safe_state_dict(self, room: RoomState) -> Dict[str, Any]:
+        """Returns room state dict with secret PIN masked for WebSocket clients."""
+        data = room.model_dump(mode="json")
+        data["pin"] = "****"
+        return data
+
     async def broadcast_state(self, room_id: str, reason: str = "STATE_UPDATE"):
         room = self.rooms.get(room_id)
         if not room:
@@ -269,7 +300,7 @@ class RoomStateManager:
             "version": room.version,
             "room_id": room_id,
             "timestamp": time.time(),
-            "state": room.model_dump(mode="json")
+            "state": self.get_safe_state_dict(room)
         }
 
         await self._broadcast_json(room_id, message)
@@ -541,7 +572,7 @@ class RoomStateManager:
 
             while len(non_perm) >= 10:
                 oldest = non_perm.pop(0)
-                purge_deck_disk_files(room_id, oldest)
+                purge_deck_disk_files(room_id, oldest, remaining_decks=perm_decks + non_perm)
 
             if auto_activate:
                 # Mark all other decks inactive
@@ -592,38 +623,53 @@ class RoomStateManager:
             await self.broadcast_state(room_id, reason="DECK_ACTIVATED")
 
     async def delete_deck_from_portfolio(self, room_id: str, deck_id: str):
-        room = self.rooms.get(room_id)
-        if not room:
-            return
-        
-        # Prevent deletion of permanent whiteboard
-        deck = next((d for d in room.saved_decks if d.id == deck_id), None)
-        if deck and getattr(deck, 'is_permanent', False):
-            return
+        async with self._lock:
+            room = self.rooms.get(room_id)
+            if not room:
+                return
+            
+            # Prevent deletion of permanent decks
+            deck = next((d for d in room.saved_decks if d.id == deck_id), None)
+            if deck and getattr(deck, 'is_permanent', False):
+                return
 
-        if deck:
-            purge_deck_disk_files(room_id, deck)
+            remaining = [d for d in room.saved_decks if d.id != deck_id]
+            if deck:
+                purge_deck_disk_files(room_id, deck, remaining_decks=remaining)
 
-        room.saved_decks = [d for d in room.saved_decks if d.id != deck_id]
-        # If we deleted the active deck, activate the first available
-        if room.active_deck_id == deck_id and room.saved_decks:
-            await self.activate_deck(room_id, room.saved_decks[0].id)
+            room.saved_decks = remaining
+            need_activate = (room.active_deck_id == deck_id and bool(room.saved_decks))
+            first_id = room.saved_decks[0].id if need_activate else None
+
+        if need_activate and first_id:
+            await self.activate_deck(room_id, first_id)
         else:
             await self.broadcast_state(room_id, reason="DECK_DELETED")
 
     async def clear_deck_portfolio(self, room_id: str):
-        room = self.rooms.get(room_id)
-        if not room:
-            return
+        async with self._lock:
+            room = self.rooms.get(room_id)
+            if not room:
+                return
 
-        for d in room.saved_decks:
-            if not getattr(d, 'is_permanent', False):
-                purge_deck_disk_files(room_id, d)
+            perm_decks = [d for d in room.saved_decks if getattr(d, 'is_permanent', False)]
+            for d in room.saved_decks:
+                if not getattr(d, 'is_permanent', False):
+                    purge_deck_disk_files(room_id, d, remaining_decks=perm_decks)
 
-        # Keep permanent decks (QR connection guide + permanent whiteboard)
-        room.saved_decks = [d for d in room.saved_decks if getattr(d, 'is_permanent', False)]
-        if room.saved_decks:
-            default_id = next((d.id for d in room.saved_decks if d.id == "deck_smart_starter"), room.saved_decks[0].id)
+            # Remove any leftover uploaded files (including MP4 videos) for this room
+            room_upload_dir = UPLOADS_DIR / room_id
+            if room_upload_dir.exists() and room_upload_dir.is_dir():
+                shutil.rmtree(room_upload_dir, ignore_errors=True)
+            room.video_state.src = ""
+            room.video_state.is_playing = False
+            room.video_state.current_time = 0.0
+
+            # Keep permanent decks (QR connection guide + permanent whiteboard)
+            room.saved_decks = perm_decks
+            default_id = next((d.id for d in room.saved_decks if d.id == "deck_smart_starter"), room.saved_decks[0].id) if room.saved_decks else None
+
+        if default_id:
             await self.activate_deck(room_id, default_id)
         else:
             room.slides = []

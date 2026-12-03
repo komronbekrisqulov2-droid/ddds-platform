@@ -218,14 +218,30 @@ def process_image_file(file_bytes: bytes, filename: str, room_id: str) -> List[S
     return [slide]
 
 
-def purge_deck_disk_files(room_id: str, deck: Any):
+def purge_deck_disk_files(room_id: str, deck: Any, remaining_decks: Optional[List[Any]] = None):
     """
-    Physically and permanently deletes all cached slide images and source files
-    associated with a presentation deck to release 100% of disk space.
+    Physically and permanently deletes cached slide images and source files
+    associated with a presentation deck, unless still referenced by another deck.
     """
     try:
         _, room_cache = ensure_room_dirs(room_id)
         room_upload = UPLOADS_DIR / room_id
+
+        # Collect cache folders / upload files still in use by remaining decks
+        active_cache_folders = set()
+        active_upload_names = set()
+        for other in (remaining_decks or []):
+            for s in getattr(other, 'slides', []):
+                u = getattr(s, 'image_url', '')
+                if "/cache/" in u:
+                    pts = u.strip("/").split("/")
+                    if len(pts) >= 3:
+                        active_cache_folders.add(pts[2])
+                elif "/uploads/" in u:
+                    active_upload_names.add(u.strip("/").split("/")[-1])
+            other_name = getattr(other, 'name', '')
+            if other_name:
+                active_upload_names.add(other_name)
 
         # 1. Clean folders matching slide image URLs
         slides = getattr(deck, 'slides', [])
@@ -237,6 +253,8 @@ def purge_deck_disk_files(room_id: str, deck: Any):
                 parts = url.strip("/").split("/")
                 if len(parts) >= 3:
                     folder_name = parts[2]
+                    if folder_name in active_cache_folders:
+                        continue
                     target_dir = room_cache / folder_name
                     if target_dir.exists() and target_dir.is_dir():
                         shutil.rmtree(target_dir, ignore_errors=True)
@@ -244,6 +262,8 @@ def purge_deck_disk_files(room_id: str, deck: Any):
                 parts = url.strip("/").split("/")
                 if len(parts) >= 3:
                     filename = parts[-1]
+                    if filename in active_upload_names:
+                        continue
                     target_file = room_upload / filename
                     if target_file.exists() and target_file.is_file():
                         try: target_file.unlink(missing_ok=True)
@@ -251,7 +271,7 @@ def purge_deck_disk_files(room_id: str, deck: Any):
 
         # 2. Also check if source file exists in uploads with deck.name
         deck_name = getattr(deck, 'name', '')
-        if deck_name:
+        if deck_name and deck_name not in active_upload_names:
             target_upload = room_upload / deck_name
             if target_upload.exists() and target_upload.is_file():
                 try: target_upload.unlink(missing_ok=True)

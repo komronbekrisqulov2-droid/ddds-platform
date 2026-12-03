@@ -1010,28 +1010,53 @@ function uploadPresentationFile(event) {
     xhr.send(formData);
 }
 
-async function activateDeck(deckId) {
+async function adminApiCall(url, method = 'POST', jsonBody = null) {
     const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
+    const sep = url.includes('?') ? '&' : '?';
+    const fullUrl = `${url}${sep}token=${encodeURIComponent(activeToken)}`;
+    const opts = { method };
+    if (jsonBody !== null) {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(jsonBody);
+    }
     try {
-        await fetch(`/api/room/${ROOM_ID}/activate_deck/${deckId}?token=${encodeURIComponent(activeToken)}`, { method: 'POST' });
-        logEvent(`Deck efirga uzatildi: ${deckId}`);
-    } catch (e) {}
+        const res = await fetch(fullUrl, opts);
+        if (res.status === 401) {
+            showToast("Sessiya tugagan. Iltimos, PIN-kodni kiriting.", "error");
+            requireAdminReauth();
+            return false;
+        }
+        if (!res.ok) {
+            let msg = "Amalni bajarishda xatolik yuz berdi";
+            try {
+                const err = await res.json();
+                if (err.detail) msg = err.detail;
+            } catch (e) {}
+            showToast(msg, "error");
+            return false;
+        }
+        return true;
+    } catch (e) {
+        showToast("Server bilan aloqa uzildi", "error");
+        return false;
+    }
+}
+
+async function activateDeck(deckId) {
+    const ok = await adminApiCall(`/api/room/${ROOM_ID}/activate_deck/${deckId}`, 'POST');
+    if (ok) logEvent(`Deck efirga uzatildi: ${deckId}`);
 }
 
 async function deleteDeck(deckId) {
     if (!confirm("Ushbu taqdimotni o'chirishni xohlaysizmi? U diskdan ham to'liq o'chiriladi.")) return;
-    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
-    try {
-        await fetch(`/api/room/${ROOM_ID}/delete_deck/${deckId}?token=${encodeURIComponent(activeToken)}`, { method: 'DELETE' });
-    } catch (e) {}
+    const ok = await adminApiCall(`/api/room/${ROOM_ID}/delete_deck/${deckId}`, 'DELETE');
+    if (ok) showToast("Taqdimot o'chirildi", "success");
 }
 
 async function clearPortfolio() {
     if (!confirm("Barcha saqlangan taqdimotlarni tozalashni xohlaysizmi? Ular diskdan ham to'liq o'chiriladi.")) return;
-    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
-    try {
-        await fetch(`/api/room/${ROOM_ID}/clear_decks?token=${encodeURIComponent(activeToken)}`, { method: 'POST' });
-    } catch (e) {}
+    const ok = await adminApiCall(`/api/room/${ROOM_ID}/clear_decks`, 'POST');
+    if (ok) showToast("Kolleksiya tozalandi (QR va Oq doska saqlandi)", "success");
 }
 
 // Detailed Deck Viewer (Image 4)
@@ -1105,17 +1130,14 @@ function activateCurrentDetailSlide() {
 }
 
 // Quick Banner & Text Slide
-function promptAddTextSlide() {
+async function promptAddTextSlide() {
     const title = prompt("Slayd sarlavhasi:");
     if (!title) return;
     const content = prompt("Slayd matni / formulalar:");
     if (!content) return;
 
-    fetch(`/api/room/${ROOM_ID}/add_text_slide`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, content })
-    });
+    const ok = await adminApiCall(`/api/room/${ROOM_ID}/add_text_slide`, 'POST', { title, content });
+    if (ok) showToast("Matnli slayd qo'shildi", "success");
 }
 
 // Fullscreen

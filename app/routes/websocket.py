@@ -5,7 +5,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.models import ClientRole, DisplayMode, MediaType
 from app.config import DEFAULT_ROOMS, get_local_ip
-from app.state_engine import state_manager
+from app.state_engine import state_manager, log_audit_event
 
 ws_router = APIRouter()
 
@@ -42,14 +42,19 @@ async def room_websocket_endpoint(websocket: WebSocket, room_id: str, client_rol
     client_ip = websocket.client.host if websocket.client else "unknown"
     user_agent = websocket.headers.get("user-agent", "unknown")
 
-    # Kiosks and local admin on localhost have default pass; mobile remotes authenticate
-    is_authenticated = (role in (ClientRole.SCREEN_1, ClientRole.SCREEN_2))
+    # Kiosks have default pass; admin/remote authenticate via token (localhost bypass only without proxy)
+    is_authenticated = (role in (ClientRole.SCREEN_1, ClientRole.SCREEN_2, ClientRole.SCREEN_3, ClientRole.SCREEN_4))
     token_param = websocket.query_params.get("token")
     if token_param and state_manager.verify_auth_token(room_id, token_param):
         is_authenticated = True
+    has_proxy = bool(websocket.headers.get("x-forwarded-for") or websocket.headers.get("x-real-ip"))
     local_server_ip = get_local_ip()
-    if client_ip in ("127.0.0.1", "localhost", local_server_ip) and role == ClientRole.ADMIN:
+    if not has_proxy and client_ip in ("127.0.0.1", "localhost", local_server_ip) and role == ClientRole.ADMIN:
         is_authenticated = True
+
+    if is_authenticated and role in (ClientRole.ADMIN, ClientRole.REMOTE):
+        real_ip = websocket.headers.get("x-forwarded-for", "").split(",")[0].strip() or client_ip
+        log_audit_event(room_id, f"{role.value.upper()}_WS_CONNECT", ip=real_ip, user_agent=user_agent)
 
     # Register client connection
     client_info = await state_manager.register_connection(
@@ -61,7 +66,7 @@ async def room_websocket_endpoint(websocket: WebSocket, room_id: str, client_rol
         user_agent=user_agent
     )
 
-    # Immediately push full authoritative state (Auto State Catch-Up)
+    # Immediately push full authoritative state (Auto State Catch-Up) with masked PIN
     await websocket.send_json({
         "type": "SYNC_STATE",
         "reason": "INITIAL_CONNECT",
@@ -70,7 +75,7 @@ async def room_websocket_endpoint(websocket: WebSocket, room_id: str, client_rol
         "client_id": client_id,
         "role": role.value,
         "timestamp": time.time(),
-        "state": room.model_dump(mode="json")
+        "state": state_manager.get_safe_state_dict(room)
     })
 
     try:
@@ -98,8 +103,8 @@ async def room_websocket_endpoint(websocket: WebSocket, room_id: str, client_rol
             COMMAND_ACTIONS = {
                 "CHANGE_SLIDE", "NEXT_SLIDE", "PREV_SLIDE", "SET_DISPLAY_MODE",
                 "SET_MEDIA_TYPE", "TOGGLE_BLACKOUT", "TOGGLE_LOCK", "TOGGLE_TOUCH_LOCK", 
-                "RELOAD_SCREENS", "SET_ZOOM", "CLEAR_DRAWINGS", "QUICK_BANNER",
-                "VIDEO_COMMAND", "CANVAS_FALLBACK_FRAME"
+                "RELOAD_SCREENS", "SET_ZOOM", "DRAW_STROKE", "CLEAR_DRAWINGS",
+                "LASER_MOVE", "QUICK_BANNER", "VIDEO_COMMAND", "CANVAS_FALLBACK_FRAME"
             }
             if msg_type in COMMAND_ACTIONS and not is_authenticated:
                 await websocket.send_json({
