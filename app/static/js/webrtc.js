@@ -25,9 +25,17 @@ class WebRTCBroadcaster {
         this.rtcConfig = {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
+                { urls: 'stun:stun1.l.google.com:19302' },
+                {
+                    urls: [
+                        'turn:130.61.113.148:3478?transport=udp',
+                        'turn:130.61.113.148:3478?transport=tcp'
+                    ],
+                    username: 'ddds',
+                    credential: 'ddds_turn_2026'
+                }
             ],
-            iceCandidatePoolSize: 0,
+            iceCandidatePoolSize: 2,
             bundlePolicy: 'max-bundle',
             rtcpMuxPolicy: 'require'
         };
@@ -402,9 +410,17 @@ class WebRTCReceiver {
         this.rtcConfig = {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
+                { urls: 'stun:stun1.l.google.com:19302' },
+                {
+                    urls: [
+                        'turn:130.61.113.148:3478?transport=udp',
+                        'turn:130.61.113.148:3478?transport=tcp'
+                    ],
+                    username: 'ddds',
+                    credential: 'ddds_turn_2026'
+                }
             ],
-            iceCandidatePoolSize: 0,
+            iceCandidatePoolSize: 2,
             bundlePolicy: 'max-bundle',
             rtcpMuxPolicy: 'require'
         };
@@ -483,7 +499,7 @@ class WebRTCReceiver {
                     screen_id: this.client.clientId
                 });
             }
-        }, 5000);
+        }, 8000);
     }
 
     async handleOffer(payload) {
