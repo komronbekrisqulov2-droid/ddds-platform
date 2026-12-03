@@ -614,6 +614,7 @@ async function verifyAdminPin() {
         });
         const data = await res.json();
         if (data.valid && data.token) {
+            savedAdminToken = data.token;
             sessionStorage.setItem(`ddds_admin_authed_${ROOM_ID}`, 'true');
             sessionStorage.setItem(`ddds_admin_auth_${ROOM_ID}`, data.token);
             client.authToken = data.token;
@@ -934,11 +935,12 @@ function uploadPresentationFile(event) {
     const autoToggle = document.getElementById('auto-activate-toggle');
     const autoActivate = autoToggle ? autoToggle.checked : true;
 
+    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
     const formData = new FormData();
     formData.append('file', file);
     formData.append('auto_activate', autoActivate ? 'true' : 'false');
     if (customTitle) formData.append('custom_name', customTitle);
-    if (savedAdminToken) formData.append('token', savedAdminToken);
+    if (activeToken) formData.append('token', activeToken);
 
     const progContainer = document.getElementById('upload-progress-container');
     const progBar = document.getElementById('upload-progress-bar');
@@ -1009,23 +1011,26 @@ function uploadPresentationFile(event) {
 }
 
 async function activateDeck(deckId) {
+    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
     try {
-        await fetch(`/api/room/${ROOM_ID}/activate_deck/${deckId}?token=${encodeURIComponent(savedAdminToken || '')}`, { method: 'POST' });
+        await fetch(`/api/room/${ROOM_ID}/activate_deck/${deckId}?token=${encodeURIComponent(activeToken)}`, { method: 'POST' });
         logEvent(`Deck efirga uzatildi: ${deckId}`);
     } catch (e) {}
 }
 
 async function deleteDeck(deckId) {
     if (!confirm("Ushbu taqdimotni o'chirishni xohlaysizmi? U diskdan ham to'liq o'chiriladi.")) return;
+    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
     try {
-        await fetch(`/api/room/${ROOM_ID}/delete_deck/${deckId}?token=${encodeURIComponent(savedAdminToken || '')}`, { method: 'DELETE' });
+        await fetch(`/api/room/${ROOM_ID}/delete_deck/${deckId}?token=${encodeURIComponent(activeToken)}`, { method: 'DELETE' });
     } catch (e) {}
 }
 
 async function clearPortfolio() {
     if (!confirm("Barcha saqlangan taqdimotlarni tozalashni xohlaysizmi? Ular diskdan ham to'liq o'chiriladi.")) return;
+    const activeToken = client.authToken || savedAdminToken || sessionStorage.getItem(`ddds_admin_auth_${ROOM_ID}`) || '';
     try {
-        await fetch(`/api/room/${ROOM_ID}/clear_decks?token=${encodeURIComponent(savedAdminToken || '')}`, { method: 'POST' });
+        await fetch(`/api/room/${ROOM_ID}/clear_decks?token=${encodeURIComponent(activeToken)}`, { method: 'POST' });
     } catch (e) {}
 }
 

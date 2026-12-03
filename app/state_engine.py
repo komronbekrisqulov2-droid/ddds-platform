@@ -519,53 +519,54 @@ class RoomStateManager:
 
     async def set_deck_slides(self, room_id: str, deck_name: str, slides: List[SlideItem],
                               format_type: str = "pdf", auto_activate: bool = True):
-        room = self.rooms.get(room_id)
-        if not room:
-            return
-        
-        deck_id = "deck_" + str(uuid.uuid4())[:8]
-        new_deck = PresentationDeck(
-            id=deck_id,
-            name=deck_name,
-            format=format_type,
-            slide_count=len(slides),
-            slides=slides,
-            is_active=auto_activate,
-            is_permanent=False
-        )
+        async with self._lock:
+            room = self.rooms.get(room_id)
+            if not room:
+                return
+            
+            deck_id = "deck_" + str(uuid.uuid4())[:8]
+            new_deck = PresentationDeck(
+                id=deck_id,
+                name=deck_name,
+                format=format_type,
+                slide_count=len(slides),
+                slides=slides,
+                is_active=auto_activate,
+                is_permanent=False
+            )
 
-        # Enforce memory & disk retention limit: Keep at most 10 uploaded non-permanent decks (+ permanent example deck)
-        perm_decks = [d for d in room.saved_decks if getattr(d, 'is_permanent', False)]
-        non_perm = [d for d in room.saved_decks if not getattr(d, 'is_permanent', False)]
+            # Enforce memory & disk retention limit: Keep at most 10 uploaded non-permanent decks (+ permanent example deck)
+            perm_decks = [d for d in room.saved_decks if getattr(d, 'is_permanent', False)]
+            non_perm = [d for d in room.saved_decks if not getattr(d, 'is_permanent', False)]
 
-        while len(non_perm) >= 10:
-            oldest = non_perm.pop(0)
-            purge_deck_disk_files(room_id, oldest)
+            while len(non_perm) >= 10:
+                oldest = non_perm.pop(0)
+                purge_deck_disk_files(room_id, oldest)
 
-        if auto_activate:
-            # Mark all other decks inactive
-            for d in perm_decks + non_perm:
-                d.is_active = False
+            if auto_activate:
+                # Mark all other decks inactive
+                for d in perm_decks + non_perm:
+                    d.is_active = False
 
-            new_deck.is_active = True
-            # Permanent example deck is ALWAYS pinned at index 0
-            room.saved_decks = perm_decks + non_perm + [new_deck]
+                new_deck.is_active = True
+                # Permanent example deck is ALWAYS pinned at index 0
+                room.saved_decks = perm_decks + non_perm + [new_deck]
 
-            # Set as currently active
-            room.slides = slides
-            room.active_deck_name = deck_name
-            room.active_deck_id = deck_id
-            room.screen1.slide_index = 0
-            room.screen2.slide_index = 0 if room.display_mode == DisplayMode.MIRROR else (1 if len(slides) > 1 else 0)
-            room.active_media_type = MediaType.SLIDES
-            room.drawing_strokes.clear()
-            await self.broadcast_state(room_id, reason="NEW_DECK_LOADED")
-        else:
-            # Preserve current slide on monitors; just save to portfolio
-            new_deck.is_active = False
-            # Permanent example deck is ALWAYS pinned at index 0
-            room.saved_decks = perm_decks + non_perm + [new_deck]
-            await self.broadcast_state(room_id, reason="NEW_DECK_SAVED")
+                # Set as currently active
+                room.slides = slides
+                room.active_deck_name = deck_name
+                room.active_deck_id = deck_id
+                room.screen1.slide_index = 0
+                room.screen2.slide_index = 0 if room.display_mode == DisplayMode.MIRROR else (1 if len(slides) > 1 else 0)
+                room.active_media_type = MediaType.SLIDES
+                room.drawing_strokes.clear()
+                await self.broadcast_state(room_id, reason="NEW_DECK_LOADED")
+            else:
+                # Preserve current slide on monitors; just save to portfolio
+                new_deck.is_active = False
+                # Permanent example deck is ALWAYS pinned at index 0
+                room.saved_decks = perm_decks + non_perm + [new_deck]
+                await self.broadcast_state(room_id, reason="NEW_DECK_SAVED")
 
     async def activate_deck(self, room_id: str, deck_id: str):
         room = self.rooms.get(room_id)

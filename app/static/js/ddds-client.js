@@ -166,6 +166,11 @@ class DDDSClient {
             return;
         }
 
+        if (type === 'AUTH_REQUIRED') {
+            this.emit('auth_required', msg);
+            return;
+        }
+
         if (type === 'SHOW_BANNER') {
             this.emit('show_banner', msg.payload);
             return;

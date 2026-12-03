@@ -168,15 +168,18 @@ document.getElementById('remote-pin-input').addEventListener('keypress', (e) => 
     if (e.key === 'Enter') verifyRemotePin();
 });
 
-// Initialize DDDS WebSocket Client
-const client = new DDDSClient(ROOM_ID, 'remote');
+// Initialize DDDS WebSocket Client with saved token
+const savedToken = sessionStorage.getItem(`ddds_auth_token_${ROOM_ID}`) || '';
+const client = new DDDSClient(ROOM_ID, 'remote', savedToken);
 window.client = client;
 
-// Auto authenticate client if token exists in session
-const savedToken = sessionStorage.getItem(`ddds_auth_token_${ROOM_ID}`);
-if (savedToken) {
-    client.authToken = savedToken;
-}
+client.on('auth_required', () => {
+    sessionStorage.removeItem(`ddds_auth_token_${ROOM_ID}`);
+    client.authToken = '';
+    const modal = document.getElementById('mobile-pin-modal');
+    if (modal) modal.style.display = 'flex';
+});
+
 checkRemoteAuth();
 
 // Initialize Laser Touch Controller

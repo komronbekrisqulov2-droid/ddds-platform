@@ -824,14 +824,14 @@ def get_default_starter_slides(room_id: str, room_name: str, room_pin: str = "")
     draw.text((120, 99), badge_text[:54], fill=(56, 189, 248), font=f_badge)
 
     # Main Title & Subtitle
-    draw.text((90, 175), "O'qituvchi Noutbukini Ulash", fill=(248, 250, 252), font=f_title)
-    draw.text((90, 255), "Monitorni simsiz boshqarish va taqdimot uzatish yo'riqnomasi", fill=(148, 163, 184), font=f_sub)
+    draw.text((90, 175), "O'qituvchi Qurilmasini Ulash", fill=(248, 250, 252), font=f_title)
+    draw.text((90, 255), "Noutbuk yoki telefon orqali monitorni simsiz boshqarish", fill=(148, 163, 184), font=f_sub)
 
     # Left: 3 Step Cards
     steps = [
         ("1", "Havolani oching", "Noutbuk yoki telefon brauzerida manzilga kiring / QR-kodni skanerlang"),
         ("2", f"PIN-kodni kiriting:  {pin_display}", "Boshqaruv panelini ochish uchun ekrandagi shu PIN-kodni tering"),
-        ("3", "Darsni boshlang", "«Jonli Ekran» ni yoqing yoki PPTX / PDF / DOCX fayl yuklang"),
+        ("3", "Darsni boshlang", "Noutbukdan «Jonli Ekran» ni yoqing yoki telefondan PPTX / PDF yuklang"),
     ]
     card_y = 335
     for num, stitle, sdesc in steps:
@@ -844,7 +844,7 @@ def get_default_starter_slides(room_id: str, room_name: str, room_pin: str = "")
 
     # Bottom-left: Direct Admin URL Box
     draw.rounded_rectangle([90, 835, 1180, 975], radius=22, fill=(12, 34, 62), outline=(56, 189, 248), width=3)
-    draw.text((125, 855), "BRAUZERGA YOZING (ADMIN PANEL):", fill=(56, 189, 248), font=f_step_desc)
+    draw.text((125, 855), "NOUTBUK YOKI TELEFON BRAUZERIGA YOZING:", fill=(56, 189, 248), font=f_step_desc)
     draw.text((125, 902), admin_url, fill=(255, 255, 255), font=f_url)
 
     # Right Side: QR Code Card for /admin/{room_id}
@@ -860,7 +860,7 @@ def get_default_starter_slides(room_id: str, room_name: str, room_pin: str = "")
     draw.rounded_rectangle([1300, 260, 1780, 740], radius=24, fill=(255, 255, 255))
     img.paste(qr_img, (1315, 275))
 
-    draw.text((1315, 775), "O'qituvchi Paneli (QR)", fill=(248, 250, 252), font=f_qr_title)
+    draw.text((1315, 775), "Noutbuk / Telefon (QR)", fill=(248, 250, 252), font=f_qr_title)
     draw.text((1315, 822), f"Xona ID: {room_id}", fill=(148, 163, 184), font=f_qr_sub)
     draw.rounded_rectangle([1315, 872, 1765, 940], radius=14, fill=(16, 42, 76), outline=(56, 189, 248), width=2)
     draw.text((1345, 888), f"PIN-KOD:  {pin_display}", fill=(56, 189, 248), font=f_pin)
