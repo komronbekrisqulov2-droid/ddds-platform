@@ -129,7 +129,8 @@ async def tv_selector_page(request: Request, room_id: str):
         name="tv_selector.html",
         context={
             "room": room,
-            "room_id": room_id
+            "room_id": room_id,
+            "rooms": list(state_manager.rooms.values())
         }
     )
 

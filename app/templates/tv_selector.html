@@ -133,6 +133,51 @@
     padding: 12px 20px;
     border-radius: 12px;
 }
+.tv-rooms-box {
+    margin-bottom: 26px;
+    padding: 14px 16px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid #334155;
+    border-radius: 16px;
+}
+.tv-rooms-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.tv-rooms-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+.tv-room-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: #1e293b;
+    border: 1.5px solid #334155;
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 0.92rem;
+    font-weight: 700;
+    transition: all 0.2s ease;
+}
+.tv-room-pill:hover {
+    border-color: #38bdf8;
+    color: white;
+}
+.tv-room-pill.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: #38bdf8;
+    color: white;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+}
 </style>
 {% endblock %}
 
@@ -141,7 +186,19 @@
     <div class="tv-card">
         <div class="tv-logo-tag">⚡ DDDS SIMSIZ WI-FI PLATFORMASI</div>
         <h1 class="tv-title">Zaldagi Smart Monitor Rolini Tanlang</h1>
-        <p class="tv-subtitle">Auditoriya: <strong>{{ room.room_name }}</strong> (ID: {{ room.room_id }})</p>
+        <p class="tv-subtitle">Tanlangan auditoriya: <strong>{{ room.room_name }}</strong> (ID: {{ room.room_id }})</p>
+
+        <div class="tv-rooms-box">
+            <div class="tv-rooms-label">🏛 Auditoriyani tanlang:</div>
+            <div class="tv-rooms-list">
+                {% for r in rooms %}
+                <a href="/tv/{{ r.room_id }}" class="tv-room-pill {% if r.room_id == room.room_id %}active{% endif %}">
+                    <span>🚪</span>
+                    <span>{{ r.room_name }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
 
         <div class="tv-buttons-grid">
             <a href="/screen/{{ room.room_id }}/1" class="tv-screen-btn btn-screen-1">
