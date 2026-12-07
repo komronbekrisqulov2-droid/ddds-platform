@@ -463,7 +463,8 @@ class WebRTCReceiver {
                     this.requestStream();
                 }
             } else {
-                if (this.peerConnection) {
+                if (this.peerConnection || this.hasRenderedWebRTC || this.isConnecting ||
+                    (this.fallbackCanvas && this.fallbackCanvas.style.display !== 'none')) {
                     this.stopReceiver();
                 }
             }
@@ -574,6 +575,7 @@ class WebRTCReceiver {
 
                 let framesCount = 0;
                 const checkFrame = () => {
+                    if (this.hasRenderedWebRTC) return;
                     if (this.videoEl && this.videoEl.videoWidth > 0 && this.videoEl.readyState >= 2) {
                         framesCount++;
                         if (framesCount >= 2) {
@@ -591,25 +593,36 @@ class WebRTCReceiver {
                 if ('requestVideoFrameCallback' in this.videoEl) {
                     const rvfc = () => {
                         checkFrame();
-                        if (this.videoEl && this.videoStream) this.videoEl.requestVideoFrameCallback(rvfc);
+                        if (!this.hasRenderedWebRTC && this.videoEl && this.videoStream) {
+                            this.videoEl.requestVideoFrameCallback(rvfc);
+                        }
                     };
                     this.videoEl.requestVideoFrameCallback(rvfc);
                 }
 
                 this.videoEl.play().catch(e => console.warn('[WebRTC Receiver] play() rejection:', e));
 
-                // Active Health Watchdog: Ensures video track remains healthy without false alarms on static slides
+                // Active Health Watchdog: tolerates brief Wi-Fi flickers; falls back only on failed or sustained disconnect
                 clearInterval(this.watchdogTimer);
+                let disconnectStreak = 0;
                 this.watchdogTimer = setInterval(() => {
                     if (!this.peerConnection) return;
-                    if (this.peerConnection.iceConnectionState === 'failed' || this.peerConnection.iceConnectionState === 'disconnected') {
-                        console.warn('[WebRTC Receiver] ICE connection disconnected, activating fallback');
+                    const iceState = this.peerConnection.iceConnectionState;
+                    if (iceState === 'failed') {
+                        disconnectStreak = 2;
+                    } else if (iceState === 'disconnected') {
+                        disconnectStreak++;
+                    } else {
+                        disconnectStreak = 0;
+                    }
+
+                    if (disconnectStreak >= 2) {
+                        console.warn('[WebRTC Receiver] ICE connection stalled/failed, activating fallback');
                         if (this.fallbackCanvas) this.fallbackCanvas.style.display = 'block';
                         this.client.sendWebRTCSignal('WEBRTC_NEED_FALLBACK', {
                             screen_id: this.client.clientId
                         });
                     } else if (this.videoEl && this.videoEl.videoWidth > 0 && this.hasRenderedWebRTC) {
-                        // Keep fallback canvas hidden as long as WebRTC video is rendering
                         if (this.fallbackCanvas) this.fallbackCanvas.style.display = 'none';
                     }
                 }, 2000);
@@ -622,7 +635,14 @@ class WebRTCReceiver {
                 this.audioStream.addTrack(event.track);
                 if (this.audioEl && !this.audioEl.muted) {
                     this.audioEl.play().catch(err => {
-                        console.warn('[WebRTC Receiver] Audio autoplay paused by policy, click unmute:', err);
+                        console.warn('[WebRTC Receiver] Audio autoplay paused by policy, will resume on click:', err);
+                        const unlockAudio = () => {
+                            if (this.audioEl && !this.audioEl.muted) {
+                                this.audioEl.play().catch(() => {});
+                            }
+                        };
+                        document.addEventListener('pointerdown', unlockAudio, { once: true });
+                        document.addEventListener('keydown', unlockAudio, { once: true });
                     });
                 }
                 const unmuteBtn = document.getElementById('btn-unmute-stream');

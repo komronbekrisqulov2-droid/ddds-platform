@@ -220,19 +220,7 @@ async def room_websocket_endpoint(websocket: WebSocket, room_id: str, client_rol
 
             # 7. WebRTC Screen Share Signaling
             elif msg_type.startswith("WEBRTC_"):
-                # Optimize ICE host candidates for local LAN/Wi-Fi (replace unresolvable .local mDNS)
-                if msg_type == "WEBRTC_ICE_CANDIDATE" and "candidate" in payload:
-                    cand_obj = payload.get("candidate")
-                    if isinstance(cand_obj, dict):
-                        cand_str = cand_obj.get("candidate", "")
-                        if ".local" in cand_str:
-                            tokens = cand_str.split(" ")
-                            if len(tokens) >= 5 and tokens[4].endswith(".local"):
-                                effective_ip = client_ip if client_ip not in ("unknown", "testclient") else "127.0.0.1"
-                                tokens[4] = effective_ip
-                                cand_obj["candidate"] = " ".join(tokens)
-
-                # Relay signaling packet to target clients or all peers
+                # Relay signaling packet to target clients or all peers without mutating ICE candidates
                 await state_manager.broadcast_event(
                     room_id=room_id,
                     event_type=msg_type,
